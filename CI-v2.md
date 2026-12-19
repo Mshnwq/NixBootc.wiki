@@ -2,6 +2,8 @@
 
 This page tells the full story of the CI optimization that became **CI v2**, merged into `main` with [PR #6](https://github.com/Mshnwq/NixBootc/pull/6).
 
+> Followed by [CI v2.1](CI-v2.1). Several things on this page changed there: the RPM cache mount point, metadata caching, signing, and the greeter's parallel stages.
+
 **In production:** on `main`, the first run after the merge took **290s**, with every cache empty. The next run, with warm caches, took **228s**, signing included. The workflow it replaced took 8m00s to 8m39s.
 
 This records everything done to speed up the image CI. That covers what was measured, what was tried, what was kept, what was thrown away and why, and where it stands now. All of the work happened in a shadow repository. Nothing in this repository, its CI, its branches or the running system was changed. The only exceptions are a push-only git remote (`ci`) and this file.
