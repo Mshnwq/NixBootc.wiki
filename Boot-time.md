@@ -21,6 +21,50 @@ Dates: 2026-12-19 to 2026-12-20. The detailed analysis notes are in `.claude/BOO
 
 ---
 
+## What systemd-analyze's phases mean
+
+`systemd-analyze` splits a boot into five phases at four handovers. Each phase ends where the next program takes over.
+
+```mermaid
+flowchart LR
+  P(["Power on"]) --> F["<b>firmware</b><br/><small>UEFI: power-on self test,<br/>memory, devices, Acer logo,<br/>picks a boot entry</small>"]
+  F -- "starts the boot loader" --> L["<b>loader</b><br/><small>GRUB: its config,<br/>the wallpaper, reads the<br/>kernel and initramfs</small>"]
+  L -- "ExitBootServices:<br/>the kernel runs" --> K["<b>kernel</b><br/><small>CPU, memory, drivers,<br/>disks, unpacks<br/>the initramfs</small>"]
+  K -- "runs /init" --> I["<b>initrd</b><br/><small>systemd from RAM: udev,<br/>i915, mounts the root,<br/>composefs</small>"]
+  I -- "switch-root" --> U["<b>userspace</b><br/><small>systemd on the real root:<br/>mounts, services,<br/>login screen</small>"]
+  U --> D(["Startup finished"])
+  classDef out fill:#eeeeee,stroke:#888,color:#000
+  class F out
+```
+
+| phase | starts when | ends when | what runs | on this laptop | in the image's reach? |
+|---|---|---|---|---|---|
+| **firmware** | power on | the firmware starts the boot loader | the UEFI firmware (the "BIOS") | hardware init, the Acer logo, the boot entry list | no: BIOS settings only (§9) |
+| **loader** | the boot loader starts | the loader calls `ExitBootServices` and jumps into the kernel | shim (skipped now) and GRUB | `grub.cfg` and `custom.cfg`, the wallpaper, reading the kernel and initramfs from `/boot` through the firmware | yes: GRUB's config, what it reads, its size (§7) |
+| **kernel** | the kernel starts | the kernel runs `/init` from the initramfs | Linux | built-in drivers and their initcalls, disk probing, unpacking the initramfs into RAM | partly: kernel arguments, initramfs size (§8) |
+| **initrd** | systemd starts in the initramfs | the switch to the real root | systemd and udev from RAM | loading drivers (i915), finding the btrfs root, mounting `/sysroot`, ostree's composefs | yes: dracut config, units, kernel arguments (§5, §6) |
+| **userspace** | systemd starts on the real root | the default target is reached **and** every start job queued at boot is done | systemd and services | SELinux policy, generators, mounts, services, greetd | yes (§4) |
+
+Where the timestamps come from:
+
+- **firmware** and **loader**: the firmware's own record (ACPI FPDT), since GRUB doesn't report its times the way systemd-boot does. They're measured backwards from the kernel's start.
+- **kernel**, **initrd**, **userspace**: PID 1's monotonic timestamps (`systemctl show -p *TimestampMonotonic`).
+- `graphical.target reached after …` is printed separately: when the login screen's target was reached. "userspace" counts until every start job is done, so it can be later. This page quotes both.
+
+Both boots drawn to scale, one character per 0.25 s (F firmware, L loader, K kernel, I initrd, U userspace); each `|` marks where a phase starts:
+
+```
+start, 22.1 s
+FFFFFFFFFFFFFFFLLLLLLLLLLLLLLLLLLLLLLLLKKKKIIIIIIIIIIIIIUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU
+|firmware 3.7  |loader 6.0             |K  |initrd 3.4  |userspace 8.0 (update boot)    |
+
+now, 8.2 s
+FFFFFFFFFFFFFFLLLLKKKIIIIUUUUUUUUU
+|firmware 3.4 |L  |K |I  |user 2.2|
+```
+
+---
+
 ## 0. Before and after
 
 | phase | start (update boot) | start (ordinary reboot) | checkpoint 1 (after #15) | checkpoint 2 (after #21) | **now (#39, cold)** |
@@ -82,7 +126,6 @@ Every phase, and what moved it:
 
 - **Temperature.** The laptop runs hot (85–93 °C during the work). Hot boots were consistently slower: initrd ~1.15 s against ~0.92 s cold, userspace up to +0.5 s. The headline figures are cold boots.
 - **Boots spent in the GRUB menu** show minutes of loader time. They're excluded.
-- **One boot had a 17.1 s loader** (2026-12-20 01:07), with no menu shown. Unexplained, and it hasn't recurred.
 
 ---
 
@@ -121,17 +164,17 @@ The 22.1 s figure was an update boot (U3 + U4: 3 s). Its 3.4 s initrd had lost t
 
 ## 3. Timeline
 
-| when | PRs | ordinary boot | notes |
-|---|---|---|---|
-| 12-19 morning | | 22.1 s (update), ~5.2 s userspace ordinary | analysis |
-| 12-19 18:13 | #8–#15 | **13.82 s** | nfs-client off, hwdb, initramfs 122 → 71 MiB, mount rate limit, vconsole, Nix units |
-| 12-20 00:35 | #16–#21 | **11.06 s** | services on demand, `Type=exec`, greeter class, udev db, measured-boot units |
-| 12-20 night | #22, #23 | | i915-early: initrd 3.0 s, reverted |
-| 12-20 morning | #24–#26 | | libata nodbdelay; TPM probe skip (45 s hang), reverted |
-| 12-20 | #27–#31 | | chronyd; the i915 ftrace fix; no splash; initrd < 1 s reached |
-| 12-20 | #32–#33 | **9.82 s** (cold) | utmp, journal headroom, authselect; microcode for one CPU |
-| 12-20 | #34–#36 | 8.66 s (hot, 83 °C) | sssd, thermald, wpa_supplicant; initramfs trim; shim skipped; GRUB TPM measurement off |
-| 12-20 | #37–#39 | **8.21 s** (cold) | GRUB wallpaper, rtkit on demand |
+| PRs | ordinary boot | notes |
+|---|---|---|
+| start | 22.1 s (update), ~5.2 s userspace ordinary | analysis |
+| #8–#15 | **13.82 s** | nfs-client off, hwdb, initramfs 122 → 71 MiB, mount rate limit, vconsole, Nix units |
+| #16–#21 | **11.06 s** | services on demand, `Type=exec`, greeter class, udev db, measured-boot units |
+| #22, #23 |  | i915-early: initrd 3.0 s, reverted |
+| #24–#26 |  | libata nodbdelay; TPM probe skip (45 s hang), reverted |
+| #27–#31 |  | chronyd; the i915 ftrace fix; no splash; initrd < 1 s reached |
+| #32–#33 | **9.82 s** (cold) | utmp, journal headroom, authselect; microcode for one CPU |
+| #34–#36 | 8.66 s (hot, 83 °C) | sssd, thermald, wpa_supplicant; initramfs trim; shim skipped; GRUB TPM measurement off |
+| #37–#39 | **8.21 s** (cold) | GRUB wallpaper, rtkit on demand |
 
 ---
 
@@ -404,7 +447,14 @@ What it took to get there:
 
 ### 7.6 systemd-boot
 
-Considered, not pursued. bootupd manages GRUB on this image, and with no menu, no TPM measurement and a small initramfs, GRUB's own share is now under 1 s.
+Considered, not pursued. Its support for ostree and bootc is weak, and the gain would be small:
+
+- **ostree's layout doesn't fit it.** ostree writes Boot Loader Spec entries, which systemd-boot reads, but it keeps the kernels and initramfs on `/boot`, ext4 here. systemd-boot only reads the ESP or an XBOOTLDR partition through the firmware's own drivers, which in practice means FAT. `/boot` would have to be reformatted or moved.
+- **No updates for it.** bootupd, which installs and updates the bootloader on bootc systems, handles GRUB and shim only. bootc's systemd-boot support is experimental (its composefs backend, with UKIs), not what this image uses.
+- **Not what Fedora Atomic ships**, so every base-image update to the boot path would be ours to follow.
+- **Features this setup relies on would go:** no background image, so no wallpaper (§7.5); no GRUB-side boot counting that greenboot could use later.
+- **Secure Boot** would need our own signed systemd-boot and kernels.
+- **The gain is small now.** With no menu, no TPM measurement and a 31 MiB initramfs, GRUB's own share is under 1 s, and most of that is reading the kernel and initramfs through the firmware, which systemd-boot has to do too.
 
 ---
 
