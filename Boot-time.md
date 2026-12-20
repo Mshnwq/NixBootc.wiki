@@ -79,6 +79,7 @@ FFFFFFFFFFFFFFLLLLKKKIIIIUUUUUUUUU
 - The **update boot** is the first boot of a new deployment: `atomic-update-ca-trust` (~2.2 s) and `ldconfig` run then, and only then. It is not comparable with an ordinary reboot. The start figure was an update boot; the ordinary reboot before it had 5.2 s of userspace.
 - **Targets set during the work** were initrd < 1 s, loader < 1 s and userspace < 2 s. The first two are met. `graphical.target` is reached at 1.86–2.34 s in userspace, and the "userspace" figure, which counts until every start job is done, is 1.88–2.7 s. It varies with temperature (§1.4).
 - **What is left is mostly the firmware.** 3.4–3.7 s of the 8.2 s happen before GRUB, and the image can't reach them (§9).
+- **The image got smaller too.** When this work began, the published image was **945 MB** (compressed, as stored in the registry, at commit `faee8e1`). It is **860 MB** now, 85 MB less. Nearly all of that is the initramfs, 114 → 31 MiB (§6): it is already zstd-compressed, so every MiB taken out of it comes off the download as well.
 
 Every phase, and what moved it:
 

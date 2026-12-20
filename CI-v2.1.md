@@ -1,6 +1,6 @@
 # CI v2.1
 
-This is the follow-up to [CI v2](CI-v2). It made the image CI faster and steadier, fixed four defects that CI v2 shipped with, and made consecutive images share more layers. It was merged into `main` with [PR #7](https://github.com/Mshnwq/NixBootc/pull/7) (merge commit `08d203b`).
+This is the follow-up to [CI v2.0](CI-v2.0). It made the image CI faster and steadier, fixed four defects that CI v2.0 shipped with, and made consecutive images share more layers. It was merged into `main` with [PR #7](https://github.com/Mshnwq/NixBootc/pull/7) (merge commit `08d203b`).
 
 **In production:**
 - The first run after the merge took **344s**. It had to rebuild the greeter (92s, see §7) and landed on the slowest runner CPU, an EPYC 7763.
@@ -88,7 +88,7 @@ The owner approved three content changes during the work:
 
 ---
 
-## 3. Defects found in CI v2, all fixed
+## 3. Defects found in CI v2.0, all fixed
 
 ### 3.1 Every image since v2 ships an empty `/run/ci-dnf`
 
@@ -301,7 +301,7 @@ A cargo build cache keyed on the rustc version and the tuigreet source could tak
 
 ## 8. Rejected or not done
 
-- **One dnf transaction:** shifts system UIDs. See [CI v2 §6.3](CI-v2).
+- **One dnf transaction:** shifts system UIDs. See [CI v2.0 §6.3](CI-v2.0).
 - **`--noscripts`, or skipping scriptlets:** not done. §4.1 replaces only `semodule`, with a stand-in that is checked.
 - **buildah layer caching keyed on inputs:** the build's real input includes the Fedora repos' state, so a cache hit would publish a stale image.
 - **A weekly prebaked package layer:** freezes package versions for up to a week. It changes what gets published and needs a second pipeline.

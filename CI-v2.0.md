@@ -1,6 +1,6 @@
-# CI v2
+# CI v2.0
 
-This page tells the full story of the CI optimization that became **CI v2**, merged into `main` with [PR #6](https://github.com/Mshnwq/NixBootc/pull/6).
+This page tells the full story of the CI optimization that became **CI v2.0**, merged into `main` with [PR #6](https://github.com/Mshnwq/NixBootc/pull/6).
 
 > Followed by [CI v2.1](CI-v2.1). Several things on this page changed there: the RPM cache mount point, metadata caching, signing, and the greeter's parallel stages.
 
@@ -583,7 +583,7 @@ None of these can be removed without weakening checks or assuming faster hardwar
 
 ## 12. Porting to production
 
-**Done, as CI v2.** [PR #6](https://github.com/Mshnwq/NixBootc/pull/6) (branch `ci-v2`) replays `opt` onto `main` at `4010836`, as twelve commits. They were later GPG-signed in place, so on `main` they are `cb8da37` through `0ea5af3`, merged by `554d593`:
+**Done, as CI v2.0.** [PR #6](https://github.com/Mshnwq/NixBootc/pull/6) (branch `ci-v2`) replays `opt` onto `main` at `4010836`, as twelve commits. They were later GPG-signed in place, so on `main` they are `cb8da37` through `0ea5af3`, merged by `554d593`:
 
 - **Left out:** the shadow-only commit `37aaff7`.
 - **Left out:** the dnf merge (`5049136`) and its revert, which cancel each other out.
